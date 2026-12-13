@@ -1,0 +1,4 @@
+detector,flagged_natural,flagged_natural_pct,overlap_with_rule,recall_inject_A_duration_x4,recall_inject_B_songs_x4,false_alarm_rate_pct
+Aturan rasio (G2-06),87,2.175,87,0.96,0.0,2.289473684210526
+Residual regresi robust (|z|>3),9,0.22499999999999998,0,1.0,1.0,0.10526315789473684
+Isolation Forest (2%),80,2.0,0,0.35,0.37,0.21052631578947367

@@ -1,0 +1,93 @@
+{
+  "rows": 400000,
+  "stages": {
+    "1_ingest_bronze": {
+      "seconds": 2.13,
+      "rows_per_s": 187698,
+      "rss_mb": 199.6,
+      "peak_rss_mb": 324.0
+    },
+    "2_gate1": {
+      "seconds": 0.94,
+      "rows_per_s": 424715,
+      "rss_mb": 266.6,
+      "peak_rss_mb": 344.5
+    },
+    "3_load_staging": {
+      "seconds": 2.63,
+      "rows_per_s": 152117,
+      "rss_mb": 181.6,
+      "peak_rss_mb": 529.0
+    },
+    "4_gate2_transform_silver": {
+      "seconds": 5.49,
+      "rows_per_s": 72875,
+      "rss_mb": 515.2,
+      "peak_rss_mb": 560.9
+    },
+    "5_load_dw_gate3": {
+      "seconds": 17.98,
+      "rows_per_s": 22248,
+      "rss_mb": 444.9,
+      "peak_rss_mb": 707.0
+    }
+  },
+  "started": "2026-12-01 15:35:05",
+  "mem_available_gb_before": 4.12,
+  "synthetic": true,
+  "listener_csv_mb": 34.77,
+  "landing_dir": "data/perf/landing_400000",
+  "silver_format": "parquet",
+  "status": "SUCCESS",
+  "total_seconds": 29.17,
+  "silver_mb": 6.9,
+  "db_size_mb": 208.4,
+  "fact_table_mb": 82.8,
+  "staging_table_mb": 61.1,
+  "queries": {
+    "with_index": {
+      "Q1_agregasi_negara_platform": {
+        "median_ms": 66.7,
+        "result_rows": 60
+      },
+      "Q2_filter_segmen_join_listener": {
+        "median_ms": 45.5,
+        "result_rows": 1
+      },
+      "Q3_topn_artis": {
+        "median_ms": 42.9,
+        "result_rows": 5
+      },
+      "Q4_filter_selektif_negara": {
+        "median_ms": 10.9,
+        "result_rows": 1
+      },
+      "Q5_view_bi_powerbi": {
+        "median_ms": 164.2,
+        "result_rows": 1
+      }
+    },
+    "without_index": {
+      "Q1_agregasi_negara_platform": {
+        "median_ms": 70.9,
+        "result_rows": 60
+      },
+      "Q2_filter_segmen_join_listener": {
+        "median_ms": 60.4,
+        "result_rows": 1
+      },
+      "Q3_topn_artis": {
+        "median_ms": 48.2,
+        "result_rows": 5
+      },
+      "Q4_filter_selektif_negara": {
+        "median_ms": 53.9,
+        "result_rows": 1
+      },
+      "Q5_view_bi_powerbi": {
+        "median_ms": 171.1,
+        "result_rows": 1
+      }
+    }
+  }
+}

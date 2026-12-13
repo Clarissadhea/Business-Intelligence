@@ -1,0 +1,115 @@
+# Resonara Analytics - UAS BI Big Data
+# CATATAN: belum diuji di mesin target. Setelah run pertama berhasil,
+# pin versi image persis (docker image ls) dan catat di README.
+services:
+  postgres:
+    image: postgres:16
+    container_name: resonara_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      BI_READER_PASSWORD: ${BI_READER_PASSWORD}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - dw_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./sql:/sql:ro
+      - ./backup:/backup
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: pgsty/minio:latest
+    container_name: resonara_minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - lake_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: pgsty/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} &&
+      mc mb --ignore-existing local/bronze local/silver local/gold local/quarantine &&
+      (mc version enable local/bronze || true)"
+
+  airflow-init:
+    build: ./docker/airflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &airflow-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      DW_HOST: postgres
+      DW_PORT: "5432"
+      DW_DB: ${POSTGRES_DB}
+      DW_USER: ${POSTGRES_USER}
+      DW_PASSWORD: ${POSTGRES_PASSWORD}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      LANDING_DIR: /opt/airflow/landing
+    command: >
+      bash -c "airflow db migrate &&
+      (airflow users create --username ${AIRFLOW_ADMIN_USER} --password ${AIRFLOW_ADMIN_PASSWORD}
+      --firstname Admin --lastname User --role Admin --email admin@example.com || true)"
+
+  airflow-webserver:
+    build: ./docker/airflow
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment: *airflow-env
+    command: airflow webserver
+    ports:
+      - "8081:8080"
+    volumes: &airflow-vols
+      - ./dags:/opt/airflow/dags
+      - ./etl:/opt/airflow/etl
+      - ./ml:/opt/airflow/ml
+      - ./sql:/opt/airflow/sql
+      - ./landing:/opt/airflow/landing
+      - ./data:/opt/airflow/data
+      - airflow_logs:/opt/airflow/logs
+    restart: unless-stopped
+
+  airflow-scheduler:
+    build: ./docker/airflow
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment: *airflow-env
+    command: airflow scheduler
+    volumes: *airflow-vols
+    restart: unless-stopped
+
+volumes:
+  dw_data:
+  lake_data:
+  airflow_logs:

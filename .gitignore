@@ -1,0 +1,15 @@
+.env
+*.pyc
+__pycache__/
+backup/*.dump
+backup/*.sql.gz
+landing/*
+!landing/.gitkeep
+.ipynb_checkpoints/
+
+# Hasil proses (dapat dibuat ulang, tidak perlu diunggah)
+local_lake/
+backup/*
+!backup/.gitkeep
+data/perf/landing_*/
+data/perf/lake_*/

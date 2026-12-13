@@ -1,0 +1,104 @@
+﻿== 1. Jumlah baris tiap tabel (harapan: listener 4000, country 10, artist 14, indikator 2, daypart 5)
+                    t                    |  n   
+-----------------------------------------+------
+ dim_listener                            | 4000
+ dim_country                             |   10
+ dim_platform (+key 0)                   |    7
+ dim_artist                              |   14
+ dim_indicator                           |    2
+ dim_daypart                             |    5
+ fact_listener_behavior                  | 4000
+ fact_country_indicator (harapan 20)     |   20
+ fact_time_of_day_benchmark (harapan 10) |   10
+(9 rows)
+
+== 2. Angka kunci (harapan: minor 539, paid 2180, heavy 1008, home 375, outlier 87)
+ minor | paid | heavy | home | outlier_mps 
+-------+------+-------+------+-------------
+   539 | 2180 |  1008 |  375 |          87
+(1 row)
+
+== 3. Integritas: baris fakta yatim (harapan semua 0)
+ orphan_listener | orphan_country | orphan_artist | orphan_platform 
+-----------------+----------------+---------------+-----------------
+               0 |              0 |             0 |               0
+(1 row)
+
+== 4. Run terakhir dan status tiap tahap
+                  run_id                  | status  |          started_at           |          finished_at          |       note       
+------------------------------------------+---------+-------------------------------+-------------------------------+------------------
+ manual__2026-11-15T15_48_57.530050_00_00 | SUCCESS | 2026-11-15 15:49:00.549434+00 | 2026-11-15 15:49:14.522972+00 | pipeline selesai
+(1 row)
+
+   step    |       object_name       | rows_in | rows_out | rows_rejected | status  | attempt 
+-----------+-------------------------+---------+----------+---------------+---------+---------
+ ingest    | listener_panel          |         |     4000 |             0 | SUCCESS |       1
+ ingest    | country_ref             |         |       10 |             0 | SUCCESS |       1
+ ingest    | artist_ref              |         |       14 |             0 | SUCCESS |       1
+ ingest    | benchmark               |         |       10 |             0 | SUCCESS |       1
+ gate1     | listener_panel          |         |     4000 |             0 | SUCCESS |       1
+ gate1     | country_ref             |         |       10 |             0 | SUCCESS |       1
+ gate1     | artist_ref              |         |       14 |             0 | SUCCESS |       1
+ gate1     | benchmark               |         |       10 |             0 | SUCCESS |       1
+ stage     | staging.stg_listener    |    4000 |     4000 |             0 | SUCCESS |       1
+ stage     | staging.stg_country_ref |      10 |       10 |             0 | SUCCESS |       1
+ stage     | staging.stg_artist_ref  |      14 |       14 |             0 | SUCCESS |       1
+ stage     | staging.stg_benchmark   |      10 |       10 |             0 | SUCCESS |       1
+ gate2     | refs                    |         |       34 |             0 | SUCCESS |       1
+ gate2     | listener_panel          |    4000 |     4000 |             0 | SUCCESS |       1
+ transform | all                     |    4000 |     4000 |             0 | SUCCESS |       1
+ load      | dw                      |    4000 |     4000 |             0 | SUCCESS |       1
+(16 rows)
+
+== 5. Hasil quality gate pada run terakhir (WARN yang diharapkan: G2-06=87, G2-07=184, G2-11=1)
+     gate     |       rule_id        |   action   | rows_checked | rows_failed | passed 
+--------------+----------------------+------------+--------------+-------------+--------
+ G1_extract   | G1-02/listener_panel | HALT       |           15 |           0 | t
+ G1_extract   | G1-03/listener_panel | HALT       |         4000 |           0 | t
+ G1_extract   | G1-04/listener_panel | HALT       |         4000 |           0 | t
+ G1_extract   | G1-02/country_ref    | HALT       |            7 |           0 | t
+ G1_extract   | G1-03/country_ref    | HALT       |           10 |           0 | t
+ G1_extract   | G1-04/country_ref    | HALT       |           10 |           0 | t
+ G1_extract   | G1-02/artist_ref     | HALT       |           10 |           0 | t
+ G1_extract   | G1-03/artist_ref     | HALT       |           14 |           0 | t
+ G1_extract   | G1-04/artist_ref     | HALT       |           14 |           0 | t
+ G1_extract   | G1-02/benchmark      | HALT       |           12 |           0 | t
+ G1_extract   | G1-03/benchmark      | HALT       |           10 |           0 | t
+ G1_extract   | G1-04/benchmark      | HALT       |           10 |           0 | t
+ G2_transform | G2-10/country_ref    | HALT       |           10 |           0 | t
+ G2_transform | G2-10/artist_ref     | HALT       |           14 |           0 | t
+ G2_transform | G2-10/benchmark      | HALT       |           10 |           0 | t
+ G2_transform | G2-11/benchmark      | WARN       |           10 |           1 | t
+ G2_transform | G2-01                | QUARANTINE |         4000 |           0 | t
+ G2_transform | G2-02                | QUARANTINE |         4000 |           0 | t
+ G2_transform | G2-03                | QUARANTINE |         4000 |           0 | t
+ G2_transform | G2-05/country        | HALT       |         4000 |           0 | t
+ G2_transform | G2-05/top_artist     | HALT       |         4000 |           0 | t
+ G2_transform | G2-04/platform       | HALT       |         4000 |           0 | t
+ G2_transform | G2-04/subscription   | HALT       |         4000 |           0 | t
+ G2_transform | G2-04/top_genre      | HALT       |         4000 |           0 | t
+ G2_transform | G2-04/top_mood       | HALT       |         4000 |           0 | t
+ G2_transform | G2-06                | WARN       |         4000 |          87 | t
+ G2_transform | G2-07                | WARN       |         4000 |         184 | t
+ G3_load      | G3-01/fact_listener  | HALT       |         4000 |           0 | t
+ G3_load      | G3-02/measure        | HALT       |       554811 |           0 | t
+ G3_load      | G3-03/fact_indicator | HALT       |           20 |           0 | t
+ G3_load      | G3-04/fact_benchmark | HALT       |           10 |           0 | t
+ G3_load      | G3-05/scd2           | HALT       |            0 |           0 | t
+(32 rows)
+
+== 6. Metadata ingestion (checksum, penanda sintetis)
+  source_name   | is_synthetic | row_count | size_bytes | sha256_awal  |                              bronze_key                               
+----------------+--------------+-----------+------------+--------------+-----------------------------------------------------------------------
+ listener_panel | t            |      4000 |     343828 | aaf59c952896 | listener_panel/ingest_date=2026-11-15/music_streaming_habits_2026.csv
+ country_ref    | f            |        10 |       1149 | 6f41ee6ee633 | country_ref/ingest_date=2026-11-15/country_reference.csv
+ artist_ref     | f            |        14 |       2192 | de689a647824 | artist_ref/ingest_date=2026-11-15/artist_reference_clean.csv
+ benchmark      | f            |        10 |       3059 | cea05e838c08 | benchmark/ingest_date=2026-11-15/time_of_day_benchmark_clean_v2.csv
+(4 rows)
+
+== 7. Data mart untuk Power BI
+ baris_v_listener_behavior 
+---------------------------
+                      4000
+(1 row)
+

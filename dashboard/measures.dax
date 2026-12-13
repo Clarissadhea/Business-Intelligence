@@ -1,0 +1,42 @@
+// Measure Power BI untuk Resonara. Buat satu per satu lewat: Modeling > New measure, lalu tempel.
+// Nama tabel di Power BI dapat muncul sebagai "bi v_listener_ml"; sesuaikan bila berbeda.
+
+// ---------- KPI ----------
+Total Pendengar = COUNTROWS('v_listener_ml')
+Pendengar Berbayar = CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_paid] = TRUE())
+% Berbayar = DIVIDE([Pendengar Berbayar], [Total Pendengar])
+Rata-rata Menit per Hari = AVERAGE('v_listener_ml'[daily_listening_minutes])
+Rata-rata Lagu per Hari = AVERAGE('v_listener_ml'[songs_per_day])
+// minutes_per_song adalah rasio (non-aditif): dihitung dari total, bukan rata-rata rasio
+Menit per Lagu (agregat) = DIVIDE(SUM('v_listener_ml'[daily_listening_minutes]), SUM('v_listener_ml'[songs_per_day]))
+% Heavy Listener = DIVIDE(CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_heavy_listener] = TRUE()), [Total Pendengar])
+% Pendengar di Bawah 18 = DIVIDE(CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_minor] = TRUE()), [Total Pendengar])
+Rata-rata Skip Rate = AVERAGE('v_listener_ml'[skip_rate_pct])
+% Artis Satu Negara = DIVIDE(CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_home_artist] = TRUE()), [Total Pendengar])
+Baris Outlier Menit per Lagu = CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_outlier_mps] = TRUE())
+
+// ---------- Hasil ML ----------
+AUC Baseline = CALCULATE(MAX('v_ml_model_comparison'[metric_mean]), 'v_ml_model_comparison'[metric_name] = "roc_auc", 'v_ml_model_comparison'[model_name] = "Baseline (kelas mayoritas)")
+AUC Model Terbaik (bukan baseline) = CALCULATE(MAX('v_ml_model_comparison'[metric_mean]), 'v_ml_model_comparison'[metric_name] = "roc_auc", 'v_ml_model_comparison'[model_name] <> "Baseline (kelas mayoritas)")
+Rata-rata Probabilitas Berbayar = AVERAGE('v_listener_ml'[paid_proba])
+
+// Kolom terhitung (Modeling > New column) pada tabel v_listener_ml:
+// Langganan Aktual = IF('v_listener_ml'[is_paid], "Berbayar", "Gratis")
+// Bin Probabilitas = FLOOR('v_listener_ml'[paid_proba], 0.02)
+
+// ---------- Pipeline dan kualitas data ----------
+Aturan Gagal (run terakhir) = COALESCE(CALCULATE(COUNTROWS('v_dq_results'), 'v_dq_results'[is_latest_run] = TRUE(), 'v_dq_results'[passed] = FALSE()), 0)
+Baris Terdeteksi WARN (run terakhir) = CALCULATE(SUM('v_dq_results'[rows_failed]), 'v_dq_results'[is_latest_run] = TRUE(), 'v_dq_results'[action] = "WARN")
+// Quarantine: pisahkan run terakhir dari seluruh run (sisa uji kegagalan tetap tercatat sebagai riwayat)
+Baris Quarantine (run terakhir) = COALESCE(CALCULATE(COUNTROWS('v_quarantine'), 'v_quarantine'[is_latest_run] = TRUE()), 0)
+Baris Quarantine (seluruh run) = COUNTROWS('v_quarantine')
+
+// ---------- Tabel perbandingan model: metrik per model ----------
+// Matrix: Rows = model_name + feature_set; Columns = metric_name (roc_auc, accuracy, f1); Values = SUM('v_ml_model_comparison'[metric_mean]) format 0.000
+
+// ---------- Regresi durasi dan anomali (setelah sql/08_regresi_anomali.sql dan run DAG) ----------
+R2 Regresi Terpilih = CALCULATE(MAX('v_ml_model_comparison'[metric_mean]), 'v_ml_model_comparison'[task] = "regression_minutes", 'v_ml_model_comparison'[metric_name] = "r2", 'v_ml_model_comparison'[is_selected] = TRUE())
+MAE Regresi Terpilih (menit) = CALCULATE(MAX('v_ml_model_comparison'[metric_mean]), 'v_ml_model_comparison'[task] = "regression_minutes", 'v_ml_model_comparison'[metric_name] = "mae", 'v_ml_model_comparison'[is_selected] = TRUE())
+Baris Anomali Residual = COALESCE(CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_anomaly] = TRUE()), 0)
+Baris Ditandai Aturan Rasio = [Baris Outlier Menit per Lagu]
+Irisan Aturan Rasio dan Residual = COALESCE(CALCULATE(COUNTROWS('v_listener_ml'), 'v_listener_ml'[is_anomaly] = TRUE(), 'v_listener_ml'[is_outlier_mps] = TRUE()), 0)

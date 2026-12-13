@@ -1,0 +1,7 @@
+pandas
+pyarrow
+psycopg2-binary
+minio
+scikit-learn
+scipy
+joblib

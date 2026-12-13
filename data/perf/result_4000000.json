@@ -1,0 +1,7 @@
+{
+  "rows": 4000000,
+  "stages": {},
+  "started": "2026-12-01 15:45:40",
+  "mem_available_gb_before": 4.03,
+  "skipped": "diperkirakan melebihi memori tersedia (4.0 GB); gunakan --force untuk memaksa"
+}
